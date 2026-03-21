@@ -1,3 +1,4 @@
+import { Value } from '@sinclair/typebox/value';
 import {
   resolveAccountId,
   resolvePayeeId,
@@ -18,15 +19,7 @@ export async function handleCreateTransaction(
   args: unknown
 ): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
   try {
-    if (!args || typeof args !== 'object') {
-      throw new Error('Invalid arguments: expected an object');
-    }
-
-    const input = args as CreateTransactionInput;
-
-    if (!input.account || !input.payee || !input.date || input.amount === undefined) {
-      throw new Error('Missing required fields: account, amount, date, payee');
-    }
+    const input = Value.Decode(CreateTransactionInput, args);
 
     const accountId = await resolveAccountId(input.account);
     const payeeId = await resolvePayeeId(input.payee);
