@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import * as api from '@actual-app/api';
 
 export async function initActual(
@@ -5,9 +6,9 @@ export async function initActual(
   password: string,
   syncId: string
 ): Promise<void> {
+  mkdirSync('.actual-data', { recursive: true });
   await api.init({ dataDir: '.actual-data', serverURL, password });
   await api.downloadBudget(syncId);
-  await api.loadBudget(syncId);
 }
 
 export async function shutdownActual(): Promise<void> {
