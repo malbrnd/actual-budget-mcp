@@ -1,0 +1,58 @@
+import 'dotenv/config';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import { initActual, shutdownActual } from './core/actual.js';
+import {
+  createTransactionToolDefinition,
+  handleCreateTransaction,
+} from './tools/create-transaction/index.js';
+
+const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
+
+if (!ACTUAL_SERVER_URL || !ACTUAL_PASSWORD || !ACTUAL_SYNC_ID) {
+  console.error(
+    'Missing required environment variables: ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID'
+  );
+  process.exit(1);
+}
+
+const server = new Server(
+  { name: 'actual-budget-mcp', version: '0.1.0' },
+  { capabilities: { tools: {} } }
+);
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: [createTransactionToolDefinition],
+}));
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  if (request.params.name === 'create_transaction') {
+    return await handleCreateTransaction(request.params.arguments);
+  }
+  throw new Error(`Unknown tool: ${request.params.name}`);
+});
+
+async function main() {
+  console.error('Connecting to Actual Budget...');
+  await initActual(ACTUAL_SERVER_URL!, ACTUAL_PASSWORD!, ACTUAL_SYNC_ID!);
+  console.error('Budget loaded. Starting MCP server...');
+
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+  console.error('MCP server running on stdio.');
+}
+
+process.on('SIGINT', async () => {
+  await shutdownActual();
+  process.exit(0);
+});
+
+main().catch(async (err) => {
+  console.error('Fatal error:', err.message);
+  await shutdownActual().catch(() => {});
+  process.exit(1);
+});
