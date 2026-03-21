@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+.actual-data/
+docs/superpowers/
+.claude/settings.local.json
+.claude/settings.json
