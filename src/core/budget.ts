@@ -33,6 +33,7 @@ export async function addTransaction(
     notes?: string;
   }
 ): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   await api.addTransactions(accountId, [
     {
       date: transaction.date,
@@ -40,6 +41,6 @@ export async function addTransaction(
       payee_id: transaction.payeeId,
       notes: transaction.notes,
       cleared: true,
-    },
+    } as any,
   ]);
 }
