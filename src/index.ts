@@ -51,6 +51,11 @@ process.on('SIGINT', async () => {
   process.exit(0);
 });
 
+process.on('SIGTERM', async () => {
+  await shutdownActual();
+  process.exit(0);
+});
+
 main().catch(async (err) => {
   console.error('Fatal error:', err.message);
   await shutdownActual().catch(() => {});
