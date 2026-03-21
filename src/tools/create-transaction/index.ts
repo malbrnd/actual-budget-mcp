@@ -1,4 +1,5 @@
 import { Value } from '@sinclair/typebox/value';
+import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   resolveAccountId,
   resolvePayeeId,
@@ -17,7 +18,7 @@ export const createTransactionToolDefinition = {
 
 export async function handleCreateTransaction(
   args: unknown
-): Promise<{ content: Array<{ type: string; text: string }>; isError?: boolean }> {
+): Promise<CallToolResult> {
   try {
     const input = Value.Decode(CreateTransactionInput, args);
 
