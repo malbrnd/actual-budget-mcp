@@ -13,7 +13,7 @@ export const createTransactionToolDefinition = {
   name: 'create_transaction',
   description:
     'Create a new transaction in Actual Budget. Use negative amounts for expenses, positive for income.',
-  inputSchema: CreateTransactionInput as unknown as Record<string, unknown>,
+  inputSchema: CreateTransactionInput,
 };
 
 export async function handleCreateTransaction(
