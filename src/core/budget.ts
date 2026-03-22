@@ -13,15 +13,11 @@ export async function resolveAccountId(name: string): Promise<string> {
   return account.id;
 }
 
-export async function resolvePayeeId(name: string): Promise<string> {
+export async function getPayees(): Promise<{ id: string; name: string }[]> {
   const payees = await api.getPayees();
-  const payee = payees.find(
-    (p: { id: string; name: string }) => p.name === name
-  );
-  if (payee) return payee.id;
-  // createPayee returns the new payee's ID as a string
-  const id = await api.createPayee({ name }) as string;
-  return id;
+  return payees
+    .filter((p) => !p.transfer_acct)
+    .map((p) => ({ id: p.id, name: p.name }));
 }
 
 export async function addTransaction(
@@ -29,18 +25,24 @@ export async function addTransaction(
   transaction: {
     date: string;
     amount: number;
-    payeeId: string;
+    payee: string;
     notes?: string;
   }
 ): Promise<void> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const payees = await api.getPayees();
+  const payeeExists = payees.some((p) => p.id === transaction.payee);
+  if (!payeeExists) {
+    throw new Error(`Payee not found: "${transaction.payee}"`);
+  }
+
   await api.addTransactions(accountId, [
     {
       date: transaction.date,
       amount: transaction.amount,
-      payee_id: transaction.payeeId,
+      payee: transaction.payee,
       notes: transaction.notes,
       cleared: true,
-    } as any,
+    },
   ]);
+  await api.sync();
 }
