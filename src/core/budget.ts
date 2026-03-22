@@ -1,4 +1,5 @@
 import * as api from '@actual-app/api';
+import { DEFAULT_LIMIT } from '../tools/get-transactions/schema.js';
 
 export function toAmountCents(amount: number): number {
   return Math.round(amount * 100);
@@ -106,7 +107,7 @@ interface TransactionResult {
 }
 
 export async function getTransactions(params: GetTransactionsParams): Promise<TransactionResult[]> {
-  const { startDate, endDate, accountId, categoryId, payeeId, limit = 500 } = params;
+  const { startDate, endDate, accountId, categoryId, payeeId, limit = DEFAULT_LIMIT } = params;
 
   let query = api.q('transactions')
     .filter({ date: { $gte: startDate, $lte: endDate } })

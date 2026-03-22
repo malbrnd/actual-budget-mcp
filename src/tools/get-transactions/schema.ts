@@ -1,5 +1,7 @@
 import { Type, Static } from '@sinclair/typebox';
 
+export const DEFAULT_LIMIT = 500;
+
 export const GetTransactionsInput = Type.Object({
   start_date: Type.String({
     description: 'Start of date range (YYYY-MM-DD).',
@@ -19,7 +21,7 @@ export const GetTransactionsInput = Type.Object({
     Type.String({ description: 'Filter to a specific payee. UUID from list_payees.' })
   ),
   limit: Type.Optional(
-    Type.Number({ description: 'Maximum number of results. Default: 500.', default: 500 })
+    Type.Number({ description: `Maximum number of results. Default: ${DEFAULT_LIMIT}.`, default: DEFAULT_LIMIT })
   ),
 });
 
