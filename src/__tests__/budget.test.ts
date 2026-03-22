@@ -481,4 +481,30 @@ describe('getTransactions', () => {
     expect(result[0].category).toBeNull();
     expect(result[0].category_group).toBeNull();
   });
+
+  it('applies optional filters to query builder', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({ data: [] });
+
+    await getTransactions({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      accountId: 'acc-1',
+      categoryId: 'cat-1',
+      payeeId: 'pay-1',
+    });
+
+    // q() returns a chainable object — verify filter was called with each optional filter
+    const qMock = vi.mocked(api.q);
+    expect(qMock).toHaveBeenCalledWith('transactions');
+
+    const chainable = qMock.mock.results[0].value;
+    const filterCalls = chainable.filter.mock.calls;
+
+    // First call is the date range filter, then account, category, payee
+    expect(filterCalls).toHaveLength(4);
+    expect(filterCalls[0][0]).toEqual({ date: { $gte: '2026-03-01', $lte: '2026-03-31' } });
+    expect(filterCalls[1][0]).toEqual({ account: 'acc-1' });
+    expect(filterCalls[2][0]).toEqual({ category: 'cat-1' });
+    expect(filterCalls[3][0]).toEqual({ payee: 'pay-1' });
+  });
 });
