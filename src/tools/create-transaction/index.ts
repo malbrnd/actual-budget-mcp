@@ -21,15 +21,21 @@ export async function handleCreateTransaction(
 
     const amount = toAmountCents(input.amount);
 
-    await addTransaction(input.account_id, {
+    const result = await addTransaction(input.account_id, {
       date: input.date,
       amount,
       payee: input.payee_id,
       notes: input.notes,
+      category: input.category_id,
     });
 
+    const response: { success: true; warnings?: string[] } = { success: true };
+    if (result.warnings) {
+      response.warnings = result.warnings;
+    }
+
     return {
-      content: [{ type: 'text', text: JSON.stringify({ success: true }) }],
+      content: [{ type: 'text', text: JSON.stringify(response) }],
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';

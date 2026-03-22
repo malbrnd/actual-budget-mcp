@@ -18,6 +18,10 @@ import {
   listAccountsToolDefinition,
   handleListAccounts,
 } from './tools/list-accounts/index.js';
+import {
+  listCategoriesToolDefinition,
+  handleListCategories,
+} from './tools/list-categories/index.js';
 
 const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 
@@ -34,7 +38,12 @@ const server = new Server(
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: [createTransactionToolDefinition, listPayeesToolDefinition, listAccountsToolDefinition],
+  tools: [
+    createTransactionToolDefinition,
+    listPayeesToolDefinition,
+    listAccountsToolDefinition,
+    listCategoriesToolDefinition,
+  ],
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -46,6 +55,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
   if (request.params.name === 'list_accounts') {
     return await handleListAccounts(request.params.arguments);
+  }
+  if (request.params.name === 'list_categories') {
+    return await handleListCategories(request.params.arguments);
   }
   throw new Error(`Unknown tool: ${request.params.name}`);
 });
