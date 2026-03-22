@@ -26,6 +26,10 @@ import {
   getTransactionsToolDefinition,
   handleGetTransactions,
 } from './tools/get-transactions/index.js';
+import {
+  getSpendingSummaryToolDefinition,
+  handleGetSpendingSummary,
+} from './tools/get-spending-summary/index.js';
 
 const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 
@@ -48,6 +52,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     listAccountsToolDefinition,
     listCategoriesToolDefinition,
     getTransactionsToolDefinition,
+    getSpendingSummaryToolDefinition,
   ],
 }));
 
@@ -66,6 +71,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
   if (request.params.name === 'get_transactions') {
     return await handleGetTransactions(request.params.arguments);
+  }
+  if (request.params.name === 'get_spending_summary') {
+    return await handleGetSpendingSummary(request.params.arguments);
   }
   throw new Error(`Unknown tool: ${request.params.name}`);
 });

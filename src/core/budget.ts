@@ -106,6 +106,33 @@ interface TransactionResult {
   cleared: boolean;
 }
 
+interface GetSpendingSummaryParams {
+  startDate: string;
+  endDate: string;
+  groupBy: 'category' | 'category_group' | 'payee' | 'month';
+  accountId?: string;
+  categoryId?: string;
+  payeeId?: string;
+  includeIncome?: boolean;
+  includeTransfers?: boolean;
+}
+
+interface SummaryEntry {
+  group: string;
+  category: string | null;
+  category_group: string | null;
+  total: number;
+  count: number;
+}
+
+interface SpendingSummaryResult {
+  summary: SummaryEntry[];
+  total: number;
+  transaction_count: number;
+  start_date: string;
+  end_date: string;
+}
+
 export async function getTransactions(params: GetTransactionsParams): Promise<TransactionResult[]> {
   const { startDate, endDate, accountId, categoryId, payeeId, limit = DEFAULT_LIMIT } = params;
 
@@ -164,4 +191,118 @@ export async function getTransactions(params: GetTransactionsParams): Promise<Tr
       cleared: (tx.cleared as boolean) ?? false,
     };
   });
+}
+
+export async function getSpendingSummary(params: GetSpendingSummaryParams): Promise<SpendingSummaryResult> {
+  const { startDate, endDate, groupBy, accountId, categoryId, payeeId, includeIncome = false, includeTransfers = false } = params;
+
+  let query = api.q('transactions')
+    .filter({ date: { $gte: startDate, $lte: endDate } })
+    .select(['*']);
+
+  if (accountId) {
+    query = query.filter({ account: accountId });
+  }
+  if (categoryId) {
+    query = query.filter({ category: categoryId });
+  }
+  if (payeeId) {
+    query = query.filter({ payee: payeeId });
+  }
+
+  const result = await api.aqlQuery(query);
+  const transactions = (result as { data: Array<Record<string, unknown>> }).data;
+
+  if (transactions.length === 0) {
+    return { summary: [], total: 0, transaction_count: 0, start_date: startDate, end_date: endDate };
+  }
+
+  const [payees, categoryGroups] = await Promise.all([
+    api.getPayees(),
+    api.getCategoryGroups(),
+  ]);
+
+  const payeeMap = new Map(payees.map((p) => [p.id, p.name]));
+  const transferPayeeIds = new Set(payees.filter((p) => p.transfer_acct).map((p) => p.id));
+
+  const categoryMap = new Map<string, { name: string; groupName: string; isIncome: boolean }>();
+  const incomeCategoryIds = new Set<string>();
+
+  for (const group of categoryGroups) {
+    const isIncome = group.is_income ?? false;
+    for (const cat of group.categories ?? []) {
+      categoryMap.set(cat.id, { name: cat.name, groupName: group.name, isIncome });
+      if (isIncome) {
+        incomeCategoryIds.add(cat.id);
+      }
+    }
+  }
+
+  const filtered = transactions.filter((tx) => {
+    const txCategoryId = tx.category as string | null;
+    const txPayeeId = tx.payee as string | null;
+
+    if (!includeIncome && txCategoryId && incomeCategoryIds.has(txCategoryId)) {
+      return false;
+    }
+    if (!includeTransfers && txPayeeId && transferPayeeIds.has(txPayeeId)) {
+      return false;
+    }
+    return true;
+  });
+
+  const groups = new Map<string, { total: number; count: number; category: string | null; category_group: string | null }>();
+
+  for (const tx of filtered) {
+    const txCategoryId = tx.category as string | null;
+    const txPayeeId = tx.payee as string | null;
+    const amount = (tx.amount as number) / 100;
+    let groupKey: string;
+    let catField: string | null = null;
+    let catGroupField: string | null = null;
+
+    if (groupBy === 'category') {
+      const catInfo = txCategoryId ? categoryMap.get(txCategoryId) : undefined;
+      groupKey = catInfo?.name ?? 'Uncategorized';
+      catField = groupKey;
+      catGroupField = catInfo?.groupName ?? 'Uncategorized';
+    } else if (groupBy === 'category_group') {
+      const catInfo = txCategoryId ? categoryMap.get(txCategoryId) : undefined;
+      groupKey = catInfo?.groupName ?? 'Uncategorized';
+      catField = null;
+      catGroupField = null;
+    } else if (groupBy === 'payee') {
+      groupKey = txPayeeId ? payeeMap.get(txPayeeId) ?? 'Unknown' : 'Unknown';
+      catField = null;
+      catGroupField = null;
+    } else {
+      // month
+      groupKey = (tx.date as string).substring(0, 7);
+      catField = null;
+      catGroupField = null;
+    }
+
+    const existing = groups.get(groupKey);
+    if (existing) {
+      existing.total += amount;
+      existing.count += 1;
+    } else {
+      groups.set(groupKey, { total: amount, count: 1, category: catField, category_group: catGroupField });
+    }
+  }
+
+  const summary: SummaryEntry[] = Array.from(groups.entries())
+    .map(([group, data]) => ({
+      group,
+      category: data.category,
+      category_group: data.category_group,
+      total: Math.round(data.total * 100) / 100,
+      count: data.count,
+    }))
+    .sort((a, b) => a.total - b.total);
+
+  const total = Math.round(summary.reduce((sum, s) => sum + s.total, 0) * 100) / 100;
+  const transaction_count = filtered.length;
+
+  return { summary, total, transaction_count, start_date: startDate, end_date: endDate };
 }
