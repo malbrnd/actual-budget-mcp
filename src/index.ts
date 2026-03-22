@@ -10,6 +10,10 @@ import {
   createTransactionToolDefinition,
   handleCreateTransaction,
 } from './tools/create-transaction/index.js';
+import {
+  listPayeesToolDefinition,
+  handleListPayees,
+} from './tools/list-payees/index.js';
 
 const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 
@@ -26,12 +30,15 @@ const server = new Server(
 );
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: [createTransactionToolDefinition],
+  tools: [createTransactionToolDefinition, listPayeesToolDefinition],
 }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   if (request.params.name === 'create_transaction') {
     return await handleCreateTransaction(request.params.arguments);
+  }
+  if (request.params.name === 'list_payees') {
+    return await handleListPayees(request.params.arguments);
   }
   throw new Error(`Unknown tool: ${request.params.name}`);
 });
