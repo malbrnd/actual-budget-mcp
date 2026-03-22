@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../core/budget.js', () => ({
-  resolveAccountId: vi.fn(),
   toAmountCents: vi.fn((n: number) => Math.round(n * 100)),
   addTransaction: vi.fn(),
 }));
@@ -15,17 +14,15 @@ beforeEach(() => {
 
 describe('handleCreateTransaction', () => {
   it('creates a transaction with valid inputs', async () => {
-    vi.mocked(budget.resolveAccountId).mockResolvedValue('acc-1');
     vi.mocked(budget.addTransaction).mockResolvedValue(undefined);
 
     const result = await handleCreateTransaction({
-      account: 'Checking',
+      account_id: 'acc-1',
       amount: -42.5,
       date: '2026-03-21',
       payee_id: 'pay-1',
     });
 
-    expect(budget.resolveAccountId).toHaveBeenCalledWith('Checking');
     expect(budget.toAmountCents).toHaveBeenCalledWith(-42.5);
     expect(budget.addTransaction).toHaveBeenCalledWith('acc-1', {
       date: '2026-03-21',
@@ -36,11 +33,10 @@ describe('handleCreateTransaction', () => {
   });
 
   it('passes notes when provided', async () => {
-    vi.mocked(budget.resolveAccountId).mockResolvedValue('acc-1');
     vi.mocked(budget.addTransaction).mockResolvedValue(undefined);
 
     await handleCreateTransaction({
-      account: 'Checking',
+      account_id: 'acc-1',
       amount: -10,
       date: '2026-03-21',
       payee_id: 'pay-1',
@@ -55,32 +51,13 @@ describe('handleCreateTransaction', () => {
     });
   });
 
-  it('returns structured error when account is not found', async () => {
-    vi.mocked(budget.resolveAccountId).mockRejectedValue(
-      new Error('Account not found: "Ghost"')
-    );
-
-    const result = await handleCreateTransaction({
-      account: 'Ghost',
-      amount: -10,
-      date: '2026-03-21',
-      payee_id: 'pay-1',
-    });
-
-    expect(result).toEqual({
-      content: [{ type: 'text', text: '{"error":"Account not found: \\"Ghost\\""}' }],
-      isError: true,
-    });
-  });
-
   it('returns structured error when payee ID is invalid', async () => {
-    vi.mocked(budget.resolveAccountId).mockResolvedValue('acc-1');
     vi.mocked(budget.addTransaction).mockRejectedValue(
       new Error('Payee not found: "bad-id"')
     );
 
     const result = await handleCreateTransaction({
-      account: 'Checking',
+      account_id: 'acc-1',
       amount: -10,
       date: '2026-03-21',
       payee_id: 'bad-id',
@@ -92,12 +69,12 @@ describe('handleCreateTransaction', () => {
   });
 
   it('returns structured error on unexpected failure', async () => {
-    vi.mocked(budget.resolveAccountId).mockRejectedValue(
+    vi.mocked(budget.addTransaction).mockRejectedValue(
       new Error('Connection refused')
     );
 
     const result = await handleCreateTransaction({
-      account: 'Checking',
+      account_id: 'acc-1',
       amount: -10,
       date: '2026-03-21',
       payee_id: 'pay-1',

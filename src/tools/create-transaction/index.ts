@@ -1,7 +1,6 @@
 import { Value } from '@sinclair/typebox/value';
 import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
-  resolveAccountId,
   toAmountCents,
   addTransaction,
 } from '../../core/budget.js';
@@ -20,10 +19,9 @@ export async function handleCreateTransaction(
   try {
     const input = Value.Decode(CreateTransactionInput, args);
 
-    const accountId = await resolveAccountId(input.account);
     const amount = toAmountCents(input.amount);
 
-    await addTransaction(accountId, {
+    await addTransaction(input.account_id, {
       date: input.date,
       amount,
       payee: input.payee_id,

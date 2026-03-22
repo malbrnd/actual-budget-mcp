@@ -32,6 +32,14 @@ Requires `ACTUAL_SERVER_URL`, `ACTUAL_PASSWORD`, and `ACTUAL_SYNC_ID` in `.env`.
 
 ## Rules
 
+### Git and contributing
+
+- Never commit directly to `main`. Always create a feature branch.
+- Respect `.gitignore` — never use `git add -f` to bypass ignored paths.
+- Run `npm test && npm run build` before committing to ensure nothing is broken.
+- Write clear, conventional commit messages (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`).
+- Keep commits focused — one logical change per commit.
+
 ### Verify API types before writing integration code
 
 Never use `as any` or `as unknown as X` to force data through an external API call. Always read the actual type definitions (e.g. `.d.ts` files in `node_modules`) before writing integration code.
