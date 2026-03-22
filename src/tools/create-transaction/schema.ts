@@ -1,8 +1,8 @@
 import { Type, Static } from '@sinclair/typebox';
 
 export const CreateTransactionInput = Type.Object({
-  account: Type.String({
-    description: 'Account name (e.g. "Checking")',
+  account_id: Type.String({
+    description: 'Account UUID from list_accounts.',
   }),
   amount: Type.Number({
     description:
