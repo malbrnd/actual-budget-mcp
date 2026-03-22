@@ -27,6 +27,7 @@ import {
   getCategories,
   addTransaction,
   getTransactions,
+  getSpendingSummary,
 } from '../core/budget.js';
 
 beforeEach(() => {
@@ -501,6 +502,329 @@ describe('getTransactions', () => {
     const filterCalls = chainable.filter.mock.calls;
 
     // First call is the date range filter, then account, category, payee
+    expect(filterCalls).toHaveLength(4);
+    expect(filterCalls[0][0]).toEqual({ date: { $gte: '2026-03-01', $lte: '2026-03-31' } });
+    expect(filterCalls[1][0]).toEqual({ account: 'acc-1' });
+    expect(filterCalls[2][0]).toEqual({ category: 'cat-1' });
+    expect(filterCalls[3][0]).toEqual({ payee: 'pay-1' });
+  });
+});
+
+describe('getSpendingSummary', () => {
+  const mockPayees = [
+    { id: 'pay-1', name: 'Costco', transfer_acct: '' },
+    { id: 'pay-2', name: 'Uber', transfer_acct: '' },
+  ];
+
+  const mockCategoryGroups = [
+    {
+      id: 'grp-1', name: 'Frequent', is_income: false, hidden: false,
+      categories: [
+        { id: 'cat-1', name: 'Food', is_income: false, hidden: false, group_id: 'grp-1' },
+        { id: 'cat-2', name: 'Household', is_income: false, hidden: false, group_id: 'grp-1' },
+      ],
+    },
+    {
+      id: 'grp-2', name: 'Income', is_income: true, hidden: false,
+      categories: [
+        { id: 'cat-inc', name: 'Salary', is_income: true, hidden: false, group_id: 'grp-2' },
+      ],
+    },
+  ];
+
+  it('groups by category with totals sorted ascending', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -3000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-3', date: '2026-03-03', amount: -10000, payee: 'pay-1', category: 'cat-2', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+    });
+
+    expect(result.total).toBe(-180);
+    expect(result.transaction_count).toBe(3);
+    expect(result.summary).toHaveLength(2);
+    // sorted ascending by total — most negative first
+    expect(result.summary[0].group).toBe('Household');
+    expect(result.summary[0].total).toBe(-100);
+    expect(result.summary[0].count).toBe(1);
+    expect(result.summary[0].category).toBe('Household');
+    expect(result.summary[0].category_group).toBe('Frequent');
+    expect(result.summary[1].group).toBe('Food');
+    expect(result.summary[1].total).toBe(-80);
+    expect(result.summary[1].count).toBe(2);
+    expect(result.summary[1].category).toBe('Food');
+    expect(result.summary[1].category_group).toBe('Frequent');
+  });
+
+  it('groups by payee with category/category_group as null', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -2000, payee: 'pay-2', category: 'cat-2', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'payee',
+    });
+
+    expect(result.summary).toHaveLength(2);
+    const names = result.summary.map((s) => s.group);
+    expect(names).toContain('Costco');
+    expect(names).toContain('Uber');
+    for (const s of result.summary) {
+      expect(s.category).toBeNull();
+      expect(s.category_group).toBeNull();
+    }
+  });
+
+  it('groups by month into YYYY-MM buckets', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-15', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-02-10', amount: -3000, payee: 'pay-2', category: 'cat-2', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-02-01',
+      endDate: '2026-03-31',
+      groupBy: 'month',
+    });
+
+    expect(result.summary).toHaveLength(2);
+    const groups = result.summary.map((s) => s.group);
+    expect(groups).toContain('2026-03');
+    expect(groups).toContain('2026-02');
+    for (const s of result.summary) {
+      expect(s.category).toBeNull();
+      expect(s.category_group).toBeNull();
+    }
+  });
+
+  it('groups by category_group', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -3000, payee: 'pay-1', category: 'cat-2', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category_group',
+    });
+
+    expect(result.summary).toHaveLength(1);
+    expect(result.summary[0].group).toBe('Frequent');
+    expect(result.summary[0].total).toBe(-80);
+    expect(result.summary[0].count).toBe(2);
+    expect(result.summary[0].category).toBeNull();
+    expect(result.summary[0].category_group).toBeNull();
+  });
+
+  it('excludes income by default', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: 250000, payee: 'pay-1', category: 'cat-inc', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+    });
+
+    expect(result.summary).toHaveLength(1);
+    expect(result.summary[0].group).toBe('Food');
+  });
+
+  it('includes income when includeIncome is true', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: 250000, payee: 'pay-1', category: 'cat-inc', account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+      includeIncome: true,
+    });
+
+    expect(result.summary).toHaveLength(2);
+    const groups = result.summary.map((s) => s.group);
+    expect(groups).toContain('Food');
+    expect(groups).toContain('Salary');
+  });
+
+  it('excludes transfers by default', async () => {
+    const payeesWithTransfer = [
+      ...mockPayees,
+      { id: 'pay-transfer', name: 'Transfer: Savings', transfer_acct: 'acc-2' },
+    ];
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -100000, payee: 'pay-transfer', category: null, account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(payeesWithTransfer);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+    });
+
+    expect(result.summary).toHaveLength(1);
+    expect(result.summary[0].group).toBe('Food');
+    expect(result.total).toBe(-50);
+  });
+
+  it('includes transfers when includeTransfers is true', async () => {
+    const payeesWithTransfer = [
+      ...mockPayees,
+      { id: 'pay-transfer', name: 'Transfer: Savings', transfer_acct: 'acc-2' },
+    ];
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -100000, payee: 'pay-transfer', category: null, account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(payeesWithTransfer);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+      includeTransfers: true,
+    });
+
+    expect(result.summary).toHaveLength(2);
+    expect(result.total).toBe(-1050);
+    expect(result.transaction_count).toBe(2);
+  });
+
+  it('groups uncategorized non-transfer as "Uncategorized" when grouping by category', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -2000, payee: 'pay-2', category: null, account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+    });
+
+    expect(result.summary).toHaveLength(2);
+    const uncategorized = result.summary.find((s) => s.group === 'Uncategorized');
+    expect(uncategorized).toBeDefined();
+    expect(uncategorized).toMatchObject({
+      group: 'Uncategorized',
+      category: 'Uncategorized',
+      category_group: 'Uncategorized',
+      total: -20,
+      count: 1,
+    });
+  });
+
+  it('groups uncategorized as "Uncategorized" when grouping by category_group', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        { id: 'tx-1', date: '2026-03-01', amount: -5000, payee: 'pay-1', category: 'cat-1', account: 'acc-1', notes: null, cleared: true },
+        { id: 'tx-2', date: '2026-03-02', amount: -2000, payee: 'pay-2', category: null, account: 'acc-1', notes: null, cleared: true },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category_group',
+    });
+
+    expect(result.summary).toHaveLength(2);
+    const uncategorized = result.summary.find((s) => s.group === 'Uncategorized');
+    expect(uncategorized).toBeDefined();
+    expect(uncategorized!.total).toBe(-20);
+  });
+
+  it('returns empty result when no transactions', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({ data: [] });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    const result = await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+    });
+
+    expect(result).toEqual({
+      summary: [],
+      total: 0,
+      transaction_count: 0,
+      start_date: '2026-03-01',
+      end_date: '2026-03-31',
+    });
+  });
+
+  it('passes optional filters to AQL query', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({ data: [] });
+    vi.mocked(api.getPayees).mockResolvedValue(mockPayees);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue(mockCategoryGroups);
+
+    await getSpendingSummary({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+      groupBy: 'category',
+      accountId: 'acc-1',
+      categoryId: 'cat-1',
+      payeeId: 'pay-1',
+    });
+
+    const qMock = vi.mocked(api.q);
+    expect(qMock).toHaveBeenCalledWith('transactions');
+
+    const chainable = qMock.mock.results[0].value;
+    const filterCalls = chainable.filter.mock.calls;
+
     expect(filterCalls).toHaveLength(4);
     expect(filterCalls[0][0]).toEqual({ date: { $gte: '2026-03-01', $lte: '2026-03-31' } });
     expect(filterCalls[1][0]).toEqual({ account: 'acc-1' });
