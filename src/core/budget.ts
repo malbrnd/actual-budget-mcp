@@ -83,3 +83,84 @@ export async function addTransaction(
 
   return warnings.length > 0 ? { warnings } : {};
 }
+
+interface GetTransactionsParams {
+  startDate: string;
+  endDate: string;
+  accountId?: string;
+  categoryId?: string;
+  payeeId?: string;
+  limit?: number;
+}
+
+interface TransactionResult {
+  id: string;
+  date: string;
+  amount: number;
+  payee: string | null;
+  category: string | null;
+  category_group: string | null;
+  account: string;
+  notes: string | null;
+  cleared: boolean;
+}
+
+export async function getTransactions(params: GetTransactionsParams): Promise<TransactionResult[]> {
+  const { startDate, endDate, accountId, categoryId, payeeId, limit = 500 } = params;
+
+  let query = api.q('transactions')
+    .filter({ date: { $gte: startDate, $lte: endDate } })
+    .select(['*']);
+
+  if (accountId) {
+    query = query.filter({ account: accountId });
+  }
+  if (categoryId) {
+    query = query.filter({ category: categoryId });
+  }
+  if (payeeId) {
+    query = query.filter({ payee: payeeId });
+  }
+
+  query = query.orderBy({ date: 'desc' }).limit(limit);
+
+  // aqlQuery returns Promise<unknown> by design — the API is loosely typed.
+  // This narrowing reflects the documented { data: [...] } return shape.
+  const result = await api.aqlQuery(query);
+  const transactions = (result as { data: Array<Record<string, unknown>> }).data;
+
+  if (transactions.length === 0) {
+    return [];
+  }
+
+  const [payees, categoryGroups, accounts] = await Promise.all([
+    api.getPayees(),
+    api.getCategoryGroups(),
+    api.getAccounts(),
+  ]);
+
+  const payeeMap = new Map(payees.map((p) => [p.id, p.name]));
+  const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+
+  const categoryMap = new Map<string, { name: string; groupName: string }>();
+  for (const group of categoryGroups) {
+    for (const cat of group.categories ?? []) {
+      categoryMap.set(cat.id, { name: cat.name, groupName: group.name });
+    }
+  }
+
+  return transactions.map((tx) => {
+    const catInfo = tx.category ? categoryMap.get(tx.category as string) : undefined;
+    return {
+      id: tx.id as string,
+      date: tx.date as string,
+      amount: (tx.amount as number) / 100,
+      payee: tx.payee ? payeeMap.get(tx.payee as string) ?? null : null,
+      category: catInfo?.name ?? null,
+      category_group: catInfo?.groupName ?? null,
+      account: accountMap.get(tx.account as string) ?? (tx.account as string),
+      notes: (tx.notes as string) ?? null,
+      cleared: (tx.cleared as boolean) ?? false,
+    };
+  });
+}

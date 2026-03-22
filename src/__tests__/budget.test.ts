@@ -1,13 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock the entire @actual-app/api module
-vi.mock('@actual-app/api', () => ({
-  getAccounts: vi.fn(),
-  getPayees: vi.fn(),
-  addTransactions: vi.fn(),
-  getCategoryGroups: vi.fn(),
-  sync: vi.fn(),
-}));
+vi.mock('@actual-app/api', () => {
+  const chainable = () => {
+    const obj: Record<string, unknown> = {};
+    for (const method of ['filter', 'select', 'orderBy', 'limit', 'offset', 'raw', 'withDead']) {
+      obj[method] = vi.fn(() => obj);
+    }
+    return obj;
+  };
+  return {
+    getAccounts: vi.fn(),
+    getPayees: vi.fn(),
+    addTransactions: vi.fn(),
+    getCategoryGroups: vi.fn(),
+    sync: vi.fn(),
+    aqlQuery: vi.fn(),
+    q: vi.fn(() => chainable()),
+  };
+});
 
 import * as api from '@actual-app/api';
 import {
@@ -15,6 +26,7 @@ import {
   getAccounts,
   getCategories,
   addTransaction,
+  getTransactions,
 } from '../core/budget.js';
 
 beforeEach(() => {
@@ -370,5 +382,103 @@ describe('addTransaction', () => {
         payee: 'bad-payee',
       })
     ).rejects.toThrow('Payee not found: "bad-payee"');
+  });
+});
+
+describe('getTransactions', () => {
+  it('returns transactions with resolved names and dollar amounts', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        {
+          id: 'tx-1',
+          date: '2026-03-15',
+          amount: -4250,
+          payee: 'pay-1',
+          category: 'cat-1',
+          account: 'acc-1',
+          notes: 'Weekly shop',
+          cleared: true,
+        },
+      ],
+    });
+
+    vi.mocked(api.getPayees).mockResolvedValue([
+      { id: 'pay-1', name: 'Costco' },
+    ]);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue([
+      {
+        id: 'grp-1',
+        name: 'Food',
+        is_income: false,
+        categories: [{ id: 'cat-1', name: 'Groceries', hidden: false, is_income: false, group_id: 'grp-1' }],
+      },
+    ]);
+    vi.mocked(api.getAccounts).mockResolvedValue([
+      { id: 'acc-1', name: 'Checking' },
+    ]);
+
+    const result = await getTransactions({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+    });
+
+    expect(result).toEqual([
+      {
+        id: 'tx-1',
+        date: '2026-03-15',
+        amount: -42.5,
+        payee: 'Costco',
+        category: 'Groceries',
+        category_group: 'Food',
+        account: 'Checking',
+        notes: 'Weekly shop',
+        cleared: true,
+      },
+    ]);
+  });
+
+  it('returns empty array when no transactions match', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({ data: [] });
+    vi.mocked(api.getPayees).mockResolvedValue([]);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue([]);
+    vi.mocked(api.getAccounts).mockResolvedValue([]);
+
+    const result = await getTransactions({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+    });
+
+    expect(result).toEqual([]);
+  });
+
+  it('resolves null for missing payee and category', async () => {
+    vi.mocked(api.aqlQuery).mockResolvedValue({
+      data: [
+        {
+          id: 'tx-2',
+          date: '2026-03-10',
+          amount: -1000,
+          payee: null,
+          category: null,
+          account: 'acc-1',
+          notes: null,
+          cleared: false,
+        },
+      ],
+    });
+    vi.mocked(api.getPayees).mockResolvedValue([]);
+    vi.mocked(api.getCategoryGroups).mockResolvedValue([]);
+    vi.mocked(api.getAccounts).mockResolvedValue([
+      { id: 'acc-1', name: 'Checking' },
+    ]);
+
+    const result = await getTransactions({
+      startDate: '2026-03-01',
+      endDate: '2026-03-31',
+    });
+
+    expect(result[0].payee).toBeNull();
+    expect(result[0].category).toBeNull();
+    expect(result[0].category_group).toBeNull();
   });
 });
