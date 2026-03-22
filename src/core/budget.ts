@@ -24,6 +24,13 @@ export async function resolvePayeeId(name: string): Promise<string> {
   return id;
 }
 
+export async function getPayees(): Promise<{ id: string; name: string }[]> {
+  const payees = await api.getPayees();
+  return payees
+    .filter((p) => !p.transfer_acct)
+    .map((p) => ({ id: p.id, name: p.name }));
+}
+
 export async function addTransaction(
   accountId: string,
   transaction: {
