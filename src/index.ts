@@ -22,6 +22,10 @@ import {
   listCategoriesToolDefinition,
   handleListCategories,
 } from './tools/list-categories/index.js';
+import {
+  getTransactionsToolDefinition,
+  handleGetTransactions,
+} from './tools/get-transactions/index.js';
 
 const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 
@@ -43,6 +47,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     listPayeesToolDefinition,
     listAccountsToolDefinition,
     listCategoriesToolDefinition,
+    getTransactionsToolDefinition,
   ],
 }));
 
@@ -58,6 +63,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
   if (request.params.name === 'list_categories') {
     return await handleListCategories(request.params.arguments);
+  }
+  if (request.params.name === 'get_transactions') {
+    return await handleGetTransactions(request.params.arguments);
   }
   throw new Error(`Unknown tool: ${request.params.name}`);
 });
