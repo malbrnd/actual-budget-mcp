@@ -22,6 +22,22 @@ export async function getPayees(): Promise<{ id: string; name: string }[]> {
     .map((p) => ({ id: p.id, name: p.name }));
 }
 
+export async function getCategories(): Promise<
+  { id: string; name: string; is_income: boolean; categories: { id: string; name: string }[] }[]
+> {
+  const groups = await api.getCategoryGroups();
+  return groups
+    .filter((g) => !g.hidden)
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      is_income: g.is_income ?? false,
+      categories: (g.categories ?? [])
+        .filter((c) => !c.hidden)
+        .map((c) => ({ id: c.id, name: c.name })),
+    }));
+}
+
 export async function addTransaction(
   accountId: string,
   transaction: {
