@@ -4,15 +4,6 @@ export function toAmountCents(amount: number): number {
   return Math.round(amount * 100);
 }
 
-export async function resolveAccountId(name: string): Promise<string> {
-  const accounts = await api.getAccounts();
-  const account = accounts.find(
-    (a: { id: string; name: string }) => a.name === name
-  );
-  if (!account) throw new Error(`Account not found: "${name}"`);
-  return account.id;
-}
-
 export async function getAccounts(): Promise<{ id: string; name: string; type: 'budget' | 'tracking' }[]> {
   const accounts = await api.getAccounts();
   return accounts
