@@ -13,6 +13,17 @@ export async function resolveAccountId(name: string): Promise<string> {
   return account.id;
 }
 
+export async function getAccounts(): Promise<{ id: string; name: string; type: 'budget' | 'tracking' }[]> {
+  const accounts = await api.getAccounts();
+  return accounts
+    .filter((account) => !(account.closed ?? false))
+    .map((account) => ({
+      id: account.id,
+      name: account.name,
+      type: (account.offbudget ?? false) ? 'tracking' as const : 'budget' as const,
+    }));
+}
+
 export async function getPayees(): Promise<{ id: string; name: string }[]> {
   const payees = await api.getPayees();
   return payees
