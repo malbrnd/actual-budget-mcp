@@ -45,12 +45,23 @@ export async function addTransaction(
     amount: number;
     payee: string;
     notes?: string;
+    category?: string;
   }
-): Promise<void> {
+): Promise<{ warnings?: string[] }> {
   const payees = await api.getPayees();
-  const payeeExists = payees.some((p) => p.id === transaction.payee);
-  if (!payeeExists) {
+  const payee = payees.find((p) => p.id === transaction.payee);
+  if (!payee) {
     throw new Error(`Payee not found: "${transaction.payee}"`);
+  }
+
+  if (transaction.category) {
+    const groups = await api.getCategoryGroups();
+    const categoryExists = groups.some((g) =>
+      (g.categories ?? []).some((c) => c.id === transaction.category)
+    );
+    if (!categoryExists) {
+      throw new Error(`Category not found: "${transaction.category}"`);
+    }
   }
 
   await api.addTransactions(accountId, [
@@ -59,8 +70,16 @@ export async function addTransaction(
       amount: transaction.amount,
       payee: transaction.payee,
       notes: transaction.notes,
+      category: transaction.category,
       cleared: true,
     },
   ]);
   await api.sync();
+
+  const warnings: string[] = [];
+  if (!transaction.category && !payee.transfer_acct) {
+    warnings.push('Transaction created without a category');
+  }
+
+  return warnings.length > 0 ? { warnings } : {};
 }

@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe('handleCreateTransaction', () => {
   it('creates a transaction with valid inputs', async () => {
-    vi.mocked(budget.addTransaction).mockResolvedValue(undefined);
+    vi.mocked(budget.addTransaction).mockResolvedValue({});
 
     const result = await handleCreateTransaction({
       account_id: 'acc-1',
@@ -33,7 +33,7 @@ describe('handleCreateTransaction', () => {
   });
 
   it('passes notes when provided', async () => {
-    vi.mocked(budget.addTransaction).mockResolvedValue(undefined);
+    vi.mocked(budget.addTransaction).mockResolvedValue({});
 
     await handleCreateTransaction({
       account_id: 'acc-1',
