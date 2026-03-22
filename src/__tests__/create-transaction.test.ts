@@ -92,4 +92,61 @@ describe('handleCreateTransaction', () => {
     const result = await handleCreateTransaction({});
     expect(result.isError).toBe(true);
   });
+
+  it('passes category to addTransaction when category_id provided', async () => {
+    vi.mocked(budget.addTransaction).mockResolvedValue({});
+
+    const result = await handleCreateTransaction({
+      account_id: 'acc-1',
+      amount: -42.5,
+      date: '2026-03-22',
+      payee_id: 'pay-1',
+      category_id: 'cat-1',
+    });
+
+    expect(budget.addTransaction).toHaveBeenCalledWith('acc-1', {
+      date: '2026-03-22',
+      amount: -4250,
+      payee: 'pay-1',
+      category: 'cat-1',
+    });
+    expect(result).toEqual({
+      content: [{ type: 'text', text: '{"success":true}' }],
+    });
+  });
+
+  it('includes warnings in response when addTransaction returns warnings', async () => {
+    vi.mocked(budget.addTransaction).mockResolvedValue({
+      warnings: ['Transaction created without a category'],
+    });
+
+    const result = await handleCreateTransaction({
+      account_id: 'acc-1',
+      amount: -10,
+      date: '2026-03-22',
+      payee_id: 'pay-1',
+    });
+
+    expect(result).toEqual({
+      content: [{
+        type: 'text',
+        text: '{"success":true,"warnings":["Transaction created without a category"]}',
+      }],
+    });
+  });
+
+  it('omits warnings key when no warnings', async () => {
+    vi.mocked(budget.addTransaction).mockResolvedValue({});
+
+    const result = await handleCreateTransaction({
+      account_id: 'acc-1',
+      amount: -10,
+      date: '2026-03-22',
+      payee_id: 'pay-1',
+    });
+
+    expect(result).toEqual({
+      content: [{ type: 'text', text: '{"success":true}' }],
+    });
+  });
 });

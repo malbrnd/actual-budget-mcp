@@ -19,6 +19,12 @@ export const CreateTransactionInput = Type.Object({
   notes: Type.Optional(
     Type.String({ description: 'Optional memo or note for the transaction.' })
   ),
+  category_id: Type.Optional(
+    Type.String({
+      description:
+        'Optional category UUID from list_categories. If omitted, the transaction will be uncategorized.',
+    })
+  ),
 });
 
 export type CreateTransactionInput = Static<typeof CreateTransactionInput>;
