@@ -12,8 +12,9 @@ export const CreateTransactionInput = Type.Object({
     description: 'ISO 8601 date (e.g. "2026-03-21")',
     pattern: '^\\d{4}-\\d{2}-\\d{2}$',
   }),
-  payee: Type.String({
-    description: 'Payee name. Created automatically if it does not exist.',
+  payee_id: Type.String({
+    description:
+      'Required. Payee UUID from list_payees. If the payee doesn\'t exist, the user must create it in Actual Budget first.',
   }),
   notes: Type.Optional(
     Type.String({ description: 'Optional memo or note for the transaction.' })

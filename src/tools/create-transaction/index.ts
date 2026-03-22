@@ -2,13 +2,11 @@ import { Value } from '@sinclair/typebox/value';
 import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   resolveAccountId,
-  resolvePayeeId,
   toAmountCents,
   addTransaction,
 } from '../../core/budget.js';
 import { CreateTransactionInput } from './schema.js';
 
-// TypeBox schema is a plain JSON Schema object at runtime; cast satisfies the MCP SDK type
 export const createTransactionToolDefinition = {
   name: 'create_transaction',
   description:
@@ -23,13 +21,12 @@ export async function handleCreateTransaction(
     const input = Value.Decode(CreateTransactionInput, args);
 
     const accountId = await resolveAccountId(input.account);
-    const payeeId = await resolvePayeeId(input.payee);
     const amount = toAmountCents(input.amount);
 
     await addTransaction(accountId, {
       date: input.date,
       amount,
-      payeeId,
+      payee: input.payee_id,
       notes: input.notes,
     });
 
