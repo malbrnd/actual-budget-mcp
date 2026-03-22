@@ -30,7 +30,20 @@ MCP server for self-hosted Actual Budget. Exposes Actual Budget operations as MC
 
 Requires `ACTUAL_SERVER_URL`, `ACTUAL_PASSWORD`, and `ACTUAL_SYNC_ID` in `.env`.
 
+## Environment Requirements
+
+This project uses Node.js v20+. Do not suggest Node 18 or polyfills for missing APIs (e.g., `navigator`). The @actual-app/api package requires Node 20 minimum.
+
+## MCP Configuration
+
+MCP server config for Claude Code is stored at `~/.claude/settings.json` under the `mcpServers` key. Use `claude mcp add` CLI command to add servers. Environment variables are passed via the `env` field in the config JSON.
+
 ## Rules
+
+### Git Workflow
+
+- When working with git branches, always confirm the current branch with `git branch` before committing.
+- Never commit directly to `main`. Always create feature branches for new work and ensure PRs contain all relevant commits.
 
 ### Git and contributing
 
