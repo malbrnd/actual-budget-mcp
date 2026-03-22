@@ -372,4 +372,3 @@ describe('addTransaction', () => {
     ).rejects.toThrow('Payee not found: "bad-payee"');
   });
 });
-
