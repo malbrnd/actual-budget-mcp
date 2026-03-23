@@ -11,6 +11,7 @@ vi.mock('@actual-app/api', () => {
   };
   return {
     getAccounts: vi.fn(),
+    getAccountBalance: vi.fn(),
     getPayees: vi.fn(),
     addTransactions: vi.fn(),
     getCategoryGroups: vi.fn(),
@@ -55,18 +56,21 @@ describe('toAmountCents', () => {
 });
 
 describe('getAccounts', () => {
-  it('returns open accounts with mapped type', async () => {
+  it('returns open accounts with mapped type and balance', async () => {
     vi.mocked(api.getAccounts).mockResolvedValue([
       { id: 'acc-1', name: 'Checking', offbudget: false, closed: false },
       { id: 'acc-2', name: 'Investment', offbudget: true, closed: false },
       { id: 'acc-3', name: 'Old Account', offbudget: false, closed: true },
     ]);
+    vi.mocked(api.getAccountBalance)
+      .mockResolvedValueOnce(150000)  // acc-1: $1500.00
+      .mockResolvedValueOnce(-5000);  // acc-2: -$50.00
 
     const accounts = await getAccounts();
 
     expect(accounts).toEqual([
-      { id: 'acc-1', name: 'Checking', type: 'budget' },
-      { id: 'acc-2', name: 'Investment', type: 'tracking' },
+      { id: 'acc-1', name: 'Checking', type: 'budget', balance: 1500 },
+      { id: 'acc-2', name: 'Investment', type: 'tracking', balance: -50 },
     ]);
   });
 
@@ -74,11 +78,12 @@ describe('getAccounts', () => {
     vi.mocked(api.getAccounts).mockResolvedValue([
       { id: 'acc-1', name: 'Checking' },
     ]);
+    vi.mocked(api.getAccountBalance).mockResolvedValueOnce(0);
 
     const accounts = await getAccounts();
 
     expect(accounts).toEqual([
-      { id: 'acc-1', name: 'Checking', type: 'budget' },
+      { id: 'acc-1', name: 'Checking', type: 'budget', balance: 0 },
     ]);
   });
 
@@ -86,6 +91,7 @@ describe('getAccounts', () => {
     vi.mocked(api.getAccounts).mockResolvedValue([
       { id: 'acc-1', name: 'Savings' },
     ]);
+    vi.mocked(api.getAccountBalance).mockResolvedValueOnce(1000);
 
     const accounts = await getAccounts();
 
@@ -97,6 +103,8 @@ describe('getAccounts', () => {
       { id: 'acc-1', name: 'Old', offbudget: false, closed: true },
       { id: 'acc-2', name: 'Older', offbudget: true, closed: true },
     ]);
+    // No getAccountBalance mock needed — all accounts are filtered out before
+    // getAccountBalance is called, so Promise.all([]) short-circuits cleanly.
 
     const accounts = await getAccounts();
 

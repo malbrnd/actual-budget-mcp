@@ -5,15 +5,20 @@ export function toAmountCents(amount: number): number {
   return Math.round(amount * 100);
 }
 
-export async function getAccounts(): Promise<{ id: string; name: string; type: 'budget' | 'tracking' }[]> {
+export async function getAccounts(): Promise<{ id: string; name: string; type: 'budget' | 'tracking'; balance: number }[]> {
   const accounts = await api.getAccounts();
-  return accounts
-    .filter((account) => !(account.closed ?? false))
-    .map((account) => ({
-      id: account.id,
-      name: account.name,
-      type: (account.offbudget ?? false) ? 'tracking' as const : 'budget' as const,
-    }));
+  const open = accounts.filter((account) => !(account.closed ?? false));
+
+  const balances = await Promise.all(
+    open.map((account) => api.getAccountBalance(account.id))
+  );
+
+  return open.map((account, i) => ({
+    id: account.id,
+    name: account.name,
+    type: (account.offbudget ?? false) ? 'tracking' as const : 'budget' as const,
+    balance: Math.round(balances[i]) / 100,
+  }));
 }
 
 export async function getPayees(): Promise<{ id: string; name: string }[]> {
