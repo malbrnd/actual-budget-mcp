@@ -12,7 +12,8 @@
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "setup": "bash scripts/setup.sh"
   },
   "dependencies": {
     "@actual-app/api": "26.2.1",
