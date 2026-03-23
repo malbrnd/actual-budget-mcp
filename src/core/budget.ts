@@ -306,3 +306,92 @@ export async function getSpendingSummary(params: GetSpendingSummaryParams): Prom
 
   return { summary, total, transaction_count, start_date: startDate, end_date: endDate };
 }
+
+// The getBudgetMonth API returns categoryGroups as Record<string, unknown>[].
+// This interface reflects the actual runtime shape, which is not typed upstream.
+interface BudgetMonthCategory {
+  id: string;
+  name: string;
+  hidden: boolean;
+  budgeted: number;
+  spent: number;
+  balance: number;
+}
+
+interface BudgetMonthGroup {
+  id: string;
+  name: string;
+  is_income: boolean;
+  hidden: boolean;
+  budgeted: number;
+  spent: number;
+  balance: number;
+  categories: BudgetMonthCategory[];
+}
+
+interface GetBudgetMonthDataParams {
+  month: string;
+  categoryId?: string;
+  categoryGroupId?: string;
+}
+
+export interface BudgetMonthResult {
+  month: string;
+  to_budget: number;
+  category_groups: {
+    id: string;
+    name: string;
+    budgeted: number;
+    spent: number;
+    remaining: number;
+    categories: {
+      id: string;
+      name: string;
+      budgeted: number;
+      spent: number;
+      remaining: number;
+    }[];
+  }[];
+}
+
+export async function getBudgetMonthData(params: GetBudgetMonthDataParams): Promise<BudgetMonthResult> {
+  const { month, categoryId, categoryGroupId } = params;
+
+  const data = await api.getBudgetMonth(month);
+  const rawGroups = data.categoryGroups as unknown as BudgetMonthGroup[];
+
+  const toAmount = (cents: number) => Math.round(cents) / 100;
+
+  let groups = rawGroups
+    .filter((g) => !g.hidden)
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      budgeted: toAmount(g.budgeted),
+      spent: toAmount(g.spent),
+      remaining: toAmount(g.balance),
+      categories: (g.categories ?? [])
+        .filter((c) => !c.hidden)
+        .map((c) => ({
+          id: c.id,
+          name: c.name,
+          budgeted: toAmount(c.budgeted),
+          spent: toAmount(c.spent),
+          remaining: toAmount(c.balance),
+        })),
+    }));
+
+  if (categoryId) {
+    groups = groups
+      .map((g) => ({ ...g, categories: g.categories.filter((c) => c.id === categoryId) }))
+      .filter((g) => g.categories.length > 0);
+  } else if (categoryGroupId) {
+    groups = groups.filter((g) => g.id === categoryGroupId);
+  }
+
+  return {
+    month: data.month,
+    to_budget: toAmount(data.toBudget),
+    category_groups: groups,
+  };
+}

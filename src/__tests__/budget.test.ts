@@ -14,6 +14,7 @@ vi.mock('@actual-app/api', () => {
     getPayees: vi.fn(),
     addTransactions: vi.fn(),
     getCategoryGroups: vi.fn(),
+    getBudgetMonth: vi.fn(),   // <-- add this line
     sync: vi.fn(),
     aqlQuery: vi.fn(),
     q: vi.fn(() => chainable()),
@@ -28,6 +29,7 @@ import {
   addTransaction,
   getTransactions,
   getSpendingSummary,
+  getBudgetMonthData,   // <-- add this
 } from '../core/budget.js';
 
 beforeEach(() => {
@@ -830,5 +832,120 @@ describe('getSpendingSummary', () => {
     expect(filterCalls[1][0]).toEqual({ account: 'acc-1' });
     expect(filterCalls[2][0]).toEqual({ category: 'cat-1' });
     expect(filterCalls[3][0]).toEqual({ payee: 'pay-1' });
+  });
+});
+
+describe('getBudgetMonthData', () => {
+  const mockApiResponse = {
+    month: '2026-03',
+    incomeAvailable: 500,
+    lastMonthOverspent: 0,
+    forNextMonth: 0,
+    totalBudgeted: 700,
+    toBudget: 3100,
+    fromLastMonth: 0,
+    totalIncome: 300,
+    totalSpent: -530,
+    totalBalance: 170,
+    categoryGroups: [
+      {
+        id: 'group-1',
+        name: 'Food',
+        is_income: false,
+        hidden: false,
+        budgeted: 700,
+        spent: -530,
+        balance: 170,
+        categories: [
+          { id: 'cat-1', name: 'Groceries', hidden: false, budgeted: 500, spent: -320, balance: 180 },
+          { id: 'cat-2', name: 'Dining Out', hidden: false, budgeted: 200, spent: -210, balance: -10 },
+        ],
+      },
+      {
+        id: 'group-2',
+        name: 'Income',
+        is_income: true,
+        hidden: false,
+        budgeted: 0,
+        spent: 30000,
+        balance: 30000,
+        categories: [
+          { id: 'cat-3', name: 'Salary', hidden: false, budgeted: 0, spent: 30000, balance: 30000 },
+        ],
+      },
+      {
+        id: 'group-3',
+        name: 'Hidden Group',
+        is_income: false,
+        hidden: true,
+        budgeted: 5000,
+        spent: 0,
+        balance: 5000,
+        categories: [],
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.getBudgetMonth).mockResolvedValue(mockApiResponse as any);
+  });
+
+  it('returns shaped data for a given month', async () => {
+    const result = await getBudgetMonthData({ month: '2026-03' });
+
+    expect(api.getBudgetMonth).toHaveBeenCalledWith('2026-03');
+    expect(result.month).toBe('2026-03');
+    expect(result.to_budget).toBe(31); // 3100 cents / 100
+    expect(result.category_groups).toHaveLength(2); // hidden filtered out, income included
+    expect(result.category_groups[0].name).toBe('Food');
+    expect(result.category_groups[0].budgeted).toBe(7);   // 700 / 100
+    expect(result.category_groups[0].spent).toBe(-5.3);   // -530 / 100
+    expect(result.category_groups[0].remaining).toBe(1.7); // 170 / 100
+    expect(result.category_groups[0].categories).toHaveLength(2);
+    expect(result.category_groups[0].categories[0]).toEqual({
+      id: 'cat-1',
+      name: 'Groceries',
+      budgeted: 5,    // 500 / 100
+      spent: -3.2,    // -320 / 100
+      remaining: 1.8, // 180 / 100
+    });
+    expect(result.category_groups[0].categories[1]).toEqual({
+      id: 'cat-2',
+      name: 'Dining Out',
+      budgeted: 2,    // 200 / 100
+      spent: -2.1,    // -210 / 100
+      remaining: -0.1, // -10 / 100
+    });
+    expect(result.category_groups[1].name).toBe('Income');
+  });
+
+  it('filters by category_id', async () => {
+    const result = await getBudgetMonthData({ month: '2026-03', categoryId: 'cat-1' });
+
+    expect(result.category_groups).toHaveLength(1);
+    expect(result.category_groups[0].id).toBe('group-1');
+    expect(result.category_groups[0].categories).toHaveLength(1);
+    expect(result.category_groups[0].categories[0].id).toBe('cat-1');
+  });
+
+  it('filters by category_group_id', async () => {
+    const result = await getBudgetMonthData({ month: '2026-03', categoryGroupId: 'group-1' });
+
+    expect(result.category_groups).toHaveLength(1);
+    expect(result.category_groups[0].id).toBe('group-1');
+    expect(result.category_groups[0].categories).toHaveLength(2);
+  });
+
+  it('returns empty category_groups when filter matches nothing', async () => {
+    const result = await getBudgetMonthData({ month: '2026-03', categoryId: 'nonexistent' });
+
+    expect(result.category_groups).toHaveLength(0);
+  });
+
+  it('excludes hidden category groups', async () => {
+    const result = await getBudgetMonthData({ month: '2026-03' });
+
+    const names = result.category_groups.map((g) => g.name);
+    expect(names).not.toContain('Hidden Group');
   });
 });
