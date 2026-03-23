@@ -386,7 +386,18 @@ export async function getBudgetMonthData(params: GetBudgetMonthDataParams): Prom
 
   if (categoryId) {
     groups = groups
-      .map((g) => ({ ...g, categories: g.categories.filter((c) => c.id === categoryId) }))
+      .map((g) => {
+        const categories = g.categories.filter((c) => c.id === categoryId);
+        if (categories.length === 0) return { ...g, categories };
+        // Recompute group totals from visible categories so they match what's shown
+        return {
+          ...g,
+          budgeted: categories.reduce((sum, c) => sum + c.budgeted, 0),
+          spent: categories.reduce((sum, c) => sum + c.spent, 0),
+          remaining: categories.reduce((sum, c) => sum + c.remaining, 0),
+          categories,
+        };
+      })
       .filter((g) => g.categories.length > 0);
   } else if (categoryGroupId) {
     groups = groups.filter((g) => g.id === categoryGroupId);

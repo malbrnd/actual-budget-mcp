@@ -926,6 +926,10 @@ describe('getBudgetMonthData', () => {
     expect(result.category_groups[0].id).toBe('group-1');
     expect(result.category_groups[0].categories).toHaveLength(1);
     expect(result.category_groups[0].categories[0].id).toBe('cat-1');
+    // Group totals should be recomputed to match the single visible category
+    expect(result.category_groups[0].budgeted).toBe(5);    // cat-1 budgeted: 500 cents = $5
+    expect(result.category_groups[0].spent).toBe(-3.2);    // cat-1 spent: -320 cents = -$3.20
+    expect(result.category_groups[0].remaining).toBe(1.8); // cat-1 balance: 180 cents = $1.80
   });
 
   it('filters by category_group_id', async () => {
@@ -947,5 +951,32 @@ describe('getBudgetMonthData', () => {
 
     const names = result.category_groups.map((g) => g.name);
     expect(names).not.toContain('Hidden Group');
+  });
+
+  it('excludes hidden categories within a visible group', async () => {
+    vi.mocked(api.getBudgetMonth).mockResolvedValue({
+      ...mockApiResponse,
+      categoryGroups: [
+        {
+          id: 'group-1',
+          name: 'Food',
+          is_income: false,
+          hidden: false,
+          budgeted: 700,
+          spent: -530,
+          balance: 170,
+          categories: [
+            { id: 'cat-1', name: 'Groceries', hidden: false, budgeted: 500, spent: -320, balance: 180 },
+            { id: 'cat-hidden', name: 'Hidden Category', hidden: true, budgeted: 200, spent: -210, balance: -10 },
+          ],
+        },
+      ],
+    } as Awaited<ReturnType<typeof api.getBudgetMonth>>);
+
+    const result = await getBudgetMonthData({ month: '2026-03' });
+
+    expect(result.category_groups).toHaveLength(1);
+    expect(result.category_groups[0].categories).toHaveLength(1);
+    expect(result.category_groups[0].categories[0].name).toBe('Groceries');
   });
 });
