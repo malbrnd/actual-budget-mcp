@@ -20,12 +20,11 @@ export async function initActual(
 
   try {
     await api.downloadBudget(syncId);
-  } catch {
-    // Local cache may be stale — wipe it and try once more
-    await api.shutdown();
+  } catch (err) {
+    console.error('[actual] downloadBudget failed, wiping cache and retrying:', err);
     rmSync(DATA_DIR, { recursive: true, force: true });
     await initApi(config);
-    await api.downloadBudget(syncId); // throws if still broken
+    await api.downloadBudget(syncId);
   }
 }
 
