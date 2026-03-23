@@ -30,6 +30,10 @@ import {
   getSpendingSummaryToolDefinition,
   handleGetSpendingSummary,
 } from './tools/get-spending-summary/index.js';
+import {
+  getBudgetMonthToolDefinition,
+  handleGetBudgetMonth,
+} from './tools/get-budget-month/index.js';
 
 const { ACTUAL_SERVER_URL, ACTUAL_PASSWORD, ACTUAL_SYNC_ID } = process.env;
 
@@ -53,6 +57,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
     listCategoriesToolDefinition,
     getTransactionsToolDefinition,
     getSpendingSummaryToolDefinition,
+    getBudgetMonthToolDefinition,
   ],
 }));
 
@@ -74,6 +79,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
   if (request.params.name === 'get_spending_summary') {
     return await handleGetSpendingSummary(request.params.arguments);
+  }
+  if (request.params.name === 'get_budget_month') {
+    return await handleGetBudgetMonth(request.params.arguments);
   }
   throw new Error(`Unknown tool: ${request.params.name}`);
 });
