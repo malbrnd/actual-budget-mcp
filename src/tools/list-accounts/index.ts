@@ -5,7 +5,7 @@ import { ListAccountsInput } from './schema.js';
 
 export const listAccountsToolDefinition = {
   name: 'list_accounts',
-  description: 'List all open accounts in Actual Budget. Use to find account IDs for create_transaction.',
+  description: 'List all open accounts in Actual Budget with their current balances. Use to find account IDs for create_transaction.',
   inputSchema: ListAccountsInput,
 };
 

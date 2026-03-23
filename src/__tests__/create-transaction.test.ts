@@ -150,3 +150,49 @@ describe('handleCreateTransaction', () => {
     });
   });
 });
+
+describe('handleCreateTransaction — transfer path', () => {
+  it('calls addTransaction with transferToAccountId when transfer_to_account_id is provided', async () => {
+    vi.mocked(budget.addTransaction).mockResolvedValue({});
+
+    const result = await handleCreateTransaction({
+      account_id: 'acc-checking',
+      amount: -50,
+      date: '2026-03-22',
+      transfer_to_account_id: 'acc-visa',
+    });
+
+    expect(budget.addTransaction).toHaveBeenCalledWith('acc-checking', {
+      date: '2026-03-22',
+      amount: -5000,
+      transferToAccountId: 'acc-visa',
+    });
+    expect(result).toEqual({ content: [{ type: 'text', text: '{"success":true}' }] });
+  });
+
+  it('returns error when both payee_id and transfer_to_account_id are provided', async () => {
+    const result = await handleCreateTransaction({
+      account_id: 'acc-1',
+      amount: -50,
+      date: '2026-03-22',
+      payee_id: 'pay-1',
+      transfer_to_account_id: 'acc-visa',
+    });
+
+    expect(result.isError).toBe(true);
+    const text = JSON.parse((result.content[0] as { type: 'text'; text: string }).text);
+    expect(text.error).toContain('not both');
+  });
+
+  it('returns error when neither payee_id nor transfer_to_account_id is provided', async () => {
+    const result = await handleCreateTransaction({
+      account_id: 'acc-1',
+      amount: -50,
+      date: '2026-03-22',
+    });
+
+    expect(result.isError).toBe(true);
+    const text = JSON.parse((result.content[0] as { type: 'text'; text: string }).text);
+    expect(text.error).toContain('Exactly one');
+  });
+});

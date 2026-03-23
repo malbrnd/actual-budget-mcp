@@ -14,8 +14,8 @@ beforeEach(() => {
 describe('handleListAccounts', () => {
   it('returns all open accounts', async () => {
     vi.mocked(budget.getAccounts).mockResolvedValue([
-      { id: 'acc-1', name: 'Checking', type: 'budget' },
-      { id: 'acc-2', name: 'Investment', type: 'tracking' },
+      { id: 'acc-1', name: 'Checking', type: 'budget', balance: 1500 },
+      { id: 'acc-2', name: 'Investment', type: 'tracking', balance: -50 },
     ]);
 
     const result = await handleListAccounts({});
@@ -24,8 +24,8 @@ describe('handleListAccounts', () => {
       type: 'text',
       text: JSON.stringify({
         accounts: [
-          { id: 'acc-1', name: 'Checking', type: 'budget' },
-          { id: 'acc-2', name: 'Investment', type: 'tracking' },
+          { id: 'acc-1', name: 'Checking', type: 'budget', balance: 1500 },
+          { id: 'acc-2', name: 'Investment', type: 'tracking', balance: -50 },
         ],
       }),
     });

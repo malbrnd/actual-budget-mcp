@@ -12,17 +12,25 @@ export const CreateTransactionInput = Type.Object({
     description: 'ISO 8601 date (e.g. "2026-03-21")',
     pattern: '^\\d{4}-\\d{2}-\\d{2}$',
   }),
-  payee_id: Type.String({
-    description:
-      'Required. Payee UUID from list_payees. If the payee doesn\'t exist, the user must create it in Actual Budget first.',
-  }),
+  payee_id: Type.Optional(
+    Type.String({
+      description:
+        'Payee UUID from list_payees. Required for regular transactions. Mutually exclusive with transfer_to_account_id.',
+    })
+  ),
+  transfer_to_account_id: Type.Optional(
+    Type.String({
+      description:
+        'Account UUID from list_accounts to transfer to. Use instead of payee_id for payments between accounts. Mutually exclusive with payee_id.',
+    })
+  ),
   notes: Type.Optional(
     Type.String({ description: 'Optional memo or note for the transaction.' })
   ),
   category_id: Type.Optional(
     Type.String({
       description:
-        'Optional category UUID from list_categories. If omitted, the transaction will be uncategorized.',
+        'Optional category UUID from list_categories. Not applicable for transfers.',
     })
   ),
 });
