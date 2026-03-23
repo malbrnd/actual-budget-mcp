@@ -17,7 +17,7 @@ export async function getAccounts(): Promise<{ id: string; name: string; type: '
     id: account.id,
     name: account.name,
     type: (account.offbudget ?? false) ? 'tracking' as const : 'budget' as const,
-    balance: Math.round(balances[i]) / 100,
+    balance: balances[i] / 100,
   }));
 }
 
