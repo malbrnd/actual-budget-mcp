@@ -77,7 +77,7 @@ export async function addTransaction(
         amount: transaction.amount,
         payee: transferPayeeId,
         notes: transaction.notes,
-        cleared: true,
+        cleared: false,
       }],
       { runTransfers: true }
     );
@@ -109,7 +109,7 @@ export async function addTransaction(
       payee: transaction.payee,
       notes: transaction.notes,
       category: transaction.category,
-      cleared: true,
+      cleared: false,
     },
   ]);
   await api.sync();
