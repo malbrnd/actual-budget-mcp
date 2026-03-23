@@ -96,6 +96,11 @@ async function main() {
   console.error('MCP server running on stdio.');
 }
 
+// Actual API leaks unhandled rejections during sync error recovery; log but don't crash.
+process.on('unhandledRejection', (reason) => {
+  console.error('[warn] unhandledRejection:', reason);
+});
+
 process.on('SIGINT', async () => {
   await shutdownActual();
   process.exit(0);
@@ -107,7 +112,7 @@ process.on('SIGTERM', async () => {
 });
 
 main().catch(async (err) => {
-  console.error('Fatal error:', err.message);
+  console.error('Fatal error:', err);
   await shutdownActual().catch(() => {});
   process.exit(1);
 });
