@@ -320,7 +320,7 @@ describe('addTransaction', () => {
         payee: 'pay-1',
         category: 'cat-1',
         notes: undefined,
-        cleared: true,
+        cleared: false,
       },
     ]);
     expect(result).toEqual({});
