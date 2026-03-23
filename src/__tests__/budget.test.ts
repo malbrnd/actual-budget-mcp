@@ -396,6 +396,69 @@ describe('addTransaction', () => {
   });
 });
 
+describe('getTransferPayee (via addTransaction)', () => {
+  it('resolves transfer payee by account id and calls addTransactions with runTransfers', async () => {
+    vi.mocked(api.getPayees).mockResolvedValue([
+      { id: 'pay-transfer-visa', name: 'Transfer : Visa', transfer_acct: 'acc-visa' },
+      { id: 'pay-normal', name: 'Groceries' },
+    ]);
+    vi.mocked(api.addTransactions).mockResolvedValue('ok');
+    vi.mocked(api.sync).mockResolvedValue(undefined);
+
+    const result = await addTransaction('acc-checking', {
+      date: '2026-03-22',
+      amount: -5000,
+      transferToAccountId: 'acc-visa',
+    });
+
+    expect(api.addTransactions).toHaveBeenCalledWith(
+      'acc-checking',
+      [expect.objectContaining({ payee: 'pay-transfer-visa', amount: -5000 })],
+      { runTransfers: true }
+    );
+    expect(result).toEqual({});
+  });
+
+  it('throws when no transfer payee exists for the target account', async () => {
+    vi.mocked(api.getPayees).mockResolvedValue([
+      { id: 'pay-normal', name: 'Groceries' },
+    ]);
+
+    await expect(
+      addTransaction('acc-checking', {
+        date: '2026-03-22',
+        amount: -5000,
+        transferToAccountId: 'acc-nonexistent',
+      })
+    ).rejects.toThrow('No transfer payee found for account: acc-nonexistent');
+  });
+
+  it('throws when called with neither payee nor transferToAccountId', async () => {
+    await expect(
+      addTransaction('acc-checking', {
+        date: '2026-03-22',
+        amount: -5000,
+      })
+    ).rejects.toThrow('Either payee or transferToAccountId must be provided');
+  });
+
+  it('does not emit category warning for transfers', async () => {
+    vi.mocked(api.getPayees).mockResolvedValue([
+      { id: 'pay-transfer-visa', name: 'Transfer : Visa', transfer_acct: 'acc-visa' },
+    ]);
+    vi.mocked(api.addTransactions).mockResolvedValue('ok');
+    vi.mocked(api.sync).mockResolvedValue(undefined);
+
+    const result = await addTransaction('acc-checking', {
+      date: '2026-03-22',
+      amount: -5000,
+      transferToAccountId: 'acc-visa',
+    });
+
+    expect(result.warnings).toBeUndefined();
+  });
+});
+
 describe('getTransactions', () => {
   it('returns transactions with resolved names and dollar amounts', async () => {
     vi.mocked(api.aqlQuery).mockResolvedValue({

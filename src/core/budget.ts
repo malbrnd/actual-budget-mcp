@@ -44,16 +44,48 @@ export async function getCategories(): Promise<
     }));
 }
 
+async function getTransferPayee(accountId: string): Promise<string> {
+  const payees = await api.getPayees();
+  const payee = payees.find((p) => p.transfer_acct === accountId);
+  if (!payee) {
+    throw new Error(`No transfer payee found for account: ${accountId}`);
+  }
+  return payee.id;
+}
+
 export async function addTransaction(
   accountId: string,
   transaction: {
     date: string;
     amount: number;
-    payee: string;
+    payee?: string;
     notes?: string;
     category?: string;
+    transferToAccountId?: string;
   }
 ): Promise<{ warnings?: string[] }> {
+  if (!transaction.transferToAccountId && !transaction.payee) {
+    throw new Error('Either payee or transferToAccountId must be provided');
+  }
+
+  if (transaction.transferToAccountId) {
+    const transferPayeeId = await getTransferPayee(transaction.transferToAccountId);
+    await api.addTransactions(
+      accountId,
+      [{
+        date: transaction.date,
+        amount: transaction.amount,
+        payee: transferPayeeId,
+        notes: transaction.notes,
+        cleared: true,
+      }],
+      { runTransfers: true }
+    );
+    await api.sync();
+    return {};
+  }
+
+  // Regular transaction path
   const payees = await api.getPayees();
   const payee = payees.find((p) => p.id === transaction.payee);
   if (!payee) {
