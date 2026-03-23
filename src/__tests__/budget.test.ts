@@ -14,7 +14,7 @@ vi.mock('@actual-app/api', () => {
     getPayees: vi.fn(),
     addTransactions: vi.fn(),
     getCategoryGroups: vi.fn(),
-    getBudgetMonth: vi.fn(),   // <-- add this line
+    getBudgetMonth: vi.fn(),
     sync: vi.fn(),
     aqlQuery: vi.fn(),
     q: vi.fn(() => chainable()),
@@ -29,7 +29,7 @@ import {
   addTransaction,
   getTransactions,
   getSpendingSummary,
-  getBudgetMonthData,   // <-- add this
+  getBudgetMonthData,
 } from '../core/budget.js';
 
 beforeEach(() => {
@@ -887,7 +887,7 @@ describe('getBudgetMonthData', () => {
   };
 
   beforeEach(() => {
-    vi.mocked(api.getBudgetMonth).mockResolvedValue(mockApiResponse as any);
+    vi.mocked(api.getBudgetMonth).mockResolvedValue(mockApiResponse as Awaited<ReturnType<typeof api.getBudgetMonth>>);
   });
 
   it('returns shaped data for a given month', async () => {

@@ -370,6 +370,9 @@ export async function getBudgetMonthData(params: GetBudgetMonthDataParams): Prom
       budgeted: toAmount(g.budgeted),
       spent: toAmount(g.spent),
       remaining: toAmount(g.balance),
+      // Note: group-level budgeted/spent/remaining totals come from the API and
+      // include hidden categories. We filter hidden categories from the list but
+      // do not recompute group totals to stay consistent with the API's view.
       categories: (g.categories ?? [])
         .filter((c) => !c.hidden)
         .map((c) => ({
