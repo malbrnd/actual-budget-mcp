@@ -319,6 +319,7 @@ describe('addTransaction', () => {
         amount: -5000,
         payee: 'pay-1',
         category: 'cat-1',
+        notes: undefined,
         cleared: true,
       },
     ]);
