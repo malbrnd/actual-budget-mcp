@@ -19,7 +19,7 @@ Extend the `create_transaction` MCP tool to support account-to-account transfers
 - `payee_id` changes from required to optional (`Type.Optional(Type.String(...))`)
 - Add new optional field `transfer_to_account_id`: account UUID of the destination account
 - Both fields carry description text clarifying they are mutually exclusive
-- Runtime validation (not schema-level) enforces that exactly one is provided; error message: `"Provide either payee_id or transfer_to_account_id, not both"`
+- Runtime validation (not schema-level) enforces that exactly one is provided; see Error Handling section for specific messages
 
 ## 2. Handler Changes (`src/tools/create-transaction/index.ts`)
 
@@ -34,7 +34,7 @@ Two paths based on which field is present:
 
 ## 3. Core Changes (`src/core/budget.ts`)
 
-### New helper: `getTransferPayee(accountId)`
+### New helper: `getTransferPayee(accountId)` (unexported, internal to `budget.ts`)
 
 ```typescript
 async function getTransferPayee(accountId: string): Promise<string>
@@ -54,7 +54,8 @@ async function getTransferPayee(accountId: string): Promise<string>
 
 - After fetching accounts, call `api.getAccountBalance(account.id)` for each in parallel via `Promise.all`
 - Convert result from cents to dollars (divide by 100)
-- Add `balance: number` to the returned account shape
+- Add `balance: number` to the returned account shape (dollars, same unit as transaction amounts)
+- Update the TypeScript return type annotation on `getAccounts` to include `balance: number`
 
 ## 4. `list_accounts` Tool (`src/tools/list-accounts/index.ts`)
 
@@ -78,7 +79,7 @@ create_transaction({ account_id, amount, date, transfer_to_account_id })
 
 | Scenario | Error |
 |---|---|
-| Neither `payee_id` nor `transfer_to_account_id` provided | `"Provide either payee_id or transfer_to_account_id, not both"` |
+| Neither `payee_id` nor `transfer_to_account_id` provided | `"Exactly one of payee_id or transfer_to_account_id must be provided"` |
 | Both provided | `"Provide either payee_id or transfer_to_account_id, not both"` |
 | `transfer_to_account_id` has no matching transfer payee | `"No transfer payee found for account: <id>"` |
 | Invalid `transfer_to_account_id` (account doesn't exist) | Covered by the above — no transfer payee will be found |
